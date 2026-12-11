@@ -334,7 +334,7 @@
       <section class="intro">
         <div class="eyebrow"><span class="chip">SFT ONLY</span><span class="chip">9ffa2e8db06b404ff9e4d110656aacb6c6f405b4</span><span class="chip">SOURCE-LINKED</span><span class="chip">OFFLINE HTML</span></div>
         <h1>从 DeepSpeed launcher 到 <code>deepspeed.initialize</code>、completion-only CE、ZeRO gradient reduction 与 checkpoint</h1>
-        <p>以当前工作树 DeepSpeed 0.20.3 的源码为主轴，区分 <strong>DeepSpeed core</strong> 与 <strong>SFT 示例层</strong>。页面不把 chat template、prompt/completion 边界或 label mask 伪称为 DeepSpeed 自动能力；这些逻辑由最小训练脚本显式实现，并逐行标出。</p>
+        <p>以当前工作树 DeepSpeed 0.20.3 的源码为主轴，区分 <strong>DeepSpeed core</strong>、<strong>官方 supervised fine-tuning 示例</strong>与<strong> instruction-tuning 适配层</strong>。官方示例采用 BingBertSQuAD；chat template、prompt/completion 边界和 label mask 仍是训练脚本层逻辑，不由 DeepSpeed core 自动提供。</p>
         <div class="env-banner" role="note"><strong>本机证据口径</strong>Git HEAD 9ffa2e8db06b404ff9e4d110656aacb6c6f405b4；version.txt 0.20.3；PyTorch 2.11.0+cu128（/home/ddd/study/d2l-neu/.venv-pytorch）；CUDA runtime 12.8；NCCL 2.28.9；<strong>torch&#46;cuda.is_available()=false</strong>；本机未安装 transformers/tokenizers；system Python 未安装 torch；DeepSpeed 运行期 import 因缺少 tqdm 未完成。所有未执行结论都在页面底部标为未确认。</div>
         <div class="summary-strip">
           <div><strong id="stat-steps">46</strong><span>连续调用节点</span></div>
@@ -344,12 +344,55 @@
         </div>
       </section>
 
+      <section class="section-block" aria-labelledby="official-example-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="official-example-title">官方示例主入口 · BingBertSQuAD Fine-tuning</h2>
+            <p>
+              官方教程：
+              <a href="https://www.deepspeed.ai/tutorials/bert-finetuning/" target="_blank" rel="noopener">BERT Fine-tuning</a>；
+              示例代码固定到
+              <a href="https://github.com/deepspeedai/DeepSpeedExamples/tree/c78150475494ffa7659ef75b41a45d8649b9c899/training/BingBertSquad" target="_blank" rel="noopener">DeepSpeedExamples commit c7815047</a>。
+              官方 DeepSpeed API：
+              <a href="https://deepspeed.readthedocs.io/en/latest/initialize.html" target="_blank" rel="noopener">Training Setup</a>、
+              <a href="https://deepspeed.readthedocs.io/en/latest/training.html" target="_blank" rel="noopener">Training API</a>。
+            </p>
+          </div>
+        </div>
+        <div class="env-banner" role="note">
+          <strong>任务边界</strong>
+          官方 BingBertSQuAD 是 SQuAD 1.1 抽取式问答的 supervised fine-tuning，不是 chat/instruct
+          数据上的 instruction tuning。它用于验证官方 DeepSpeed fine-tuning 启动、Engine、backward、
+          step 和 checkpoint 集成；下面的 instruction-tuning 命令是补充适配层，不是官方内置示例。
+        </div>
+        <div class="command-card">
+          <div class="command-head">
+            <strong>官方单机脚本 · 4 GPUs</strong>
+            <div class="command-actions"><button class="copy-btn" type="button" data-copy-target="official-sft-command">复制</button></div>
+          </div>
+          <pre><code id="official-sft-command">git clone https://github.com/deepspeedai/DeepSpeedExamples.git
+cd DeepSpeedExamples
+git checkout c78150475494ffa7659ef75b41a45d8649b9c899
+cd training/BingBertSquad
+
+bash run_squad_deepspeed.sh 4 \
+  /data/BingBertSquad/training_state_checkpoint_162.tar \
+  /data/BingBertSquad \
+  /tmp/BingBertSquad-output</code></pre>
+        </div>
+        <p class="file-meta">
+          官方脚本当前固定 <code>NUM_NODES=1</code>，因此这里只声明单节点官方入口。需要多机
+          instruction tuning 时，页面下方提供明确的 PDSH/no-SSH 适配命令；该适配命令不等同于
+          DeepSpeed core 内置 SFT 功能。
+        </p>
+      </section>
+
       <details class="mobile-stage-nav"><summary>阶段导航</summary><nav class="stage-nav"><a href="#stage-1" data-stage-link="1"><span>01</span><strong>CLI、参数解析与资源池</strong><em>7</em></a><a href="#stage-2" data-stage-link="2"><span>02</span><strong>多机 SSH、worker 与 rank</strong><em>4</em></a><a href="#stage-3" data-stage-link="3"><span>03</span><strong>进程组与分布式后端</strong><em>5</em></a><a href="#stage-4" data-stage-link="4"><span>04</span><strong>配置、Engine 与优化器</strong><em>8</em></a><a href="#stage-5" data-stage-link="5"><span>05</span><strong>SFT 数据与 assistant mask</strong><em>6</em></a><a href="#stage-6" data-stage-link="6"><span>06</span><strong>Forward 与 completion-only loss</strong><em>3</em></a><a href="#stage-7" data-stage-link="7"><span>07</span><strong>Backward、ZeRO 与参数更新</strong><em>8</em></a><a href="#stage-8" data-stage-link="8"><span>08</span><strong>评估、Checkpoint 与导出</strong><em>5</em></a></nav></details>
 
       <section class="section-block" aria-labelledby="commands-title">
-        <div class="section-heading"><div><h2 id="commands-title">可复制启动命令</h2><p>示例脚本和 JSON 在本页下方；命令中每个 launcher/script/JSON 参数都能在参数图鉴展开。单机无 hostfile 走 localhost；多机显式 hostfile + PPD。</p></div></div>
+        <div class="section-heading"><div><h2 id="commands-title">Instruction-tuning 补充命令（非官方内置）</h2><p>官方 SQuAD fine-tuning 见上方主入口。这里的 JSONL、chat template、completion-only label mask 和多机命令属于 instruction-tuning 适配层；命令中每个 launcher/script/JSON 参数都能在参数图鉴展开。</p></div></div>
         <div class="command-grid">
-          <div class="command-card"><div class="command-head"><strong>单机 · 2 GPUs</strong><div class="command-actions"><button class="copy-btn" type="button" data-copy-target="single-command">复制</button></div></div><pre><code id="single-command">PATH=/home/ddd/study/d2l-neu/.venv-pytorch/bin:$PATH \
+          <div class="command-card"><div class="command-head"><strong>Instruction SFT 适配 · 单机 2 GPUs</strong><div class="command-actions"><button class="copy-btn" type="button" data-copy-target="single-command">复制</button></div></div><pre><code id="single-command">PATH=/home/ddd/study/d2l-neu/.venv-pytorch/bin:$PATH \
 PYTHONPATH=/opt/work/codes/github/DeepSpeed \
 /opt/work/codes/github/DeepSpeed/bin/deepspeed \
   --num_gpus 2 \
@@ -364,7 +407,7 @@ PYTHONPATH=/opt/work/codes/github/DeepSpeed \
   --num_workers 2 --save_every 100 --eval_every 50 \
   --save_dir /shared/ckpt/sft-minimal \
   --hidden_size 256 --num_layers 2 --num_heads 4 --seed 42</code></pre></div>
-          <div class="command-card"><div class="command-head"><strong>多机 · 2 nodes × 8 GPUs</strong><div class="command-actions"><button class="copy-btn" type="button" data-copy-target="multi-command">复制</button></div></div><pre><code id="multi-command">cat &gt;/data/ds/hostfile &lt;&lt;'EOF'
+          <div class="command-card"><div class="command-head"><strong>Instruction SFT 适配 · 2 nodes × 8 GPUs</strong><div class="command-actions"><button class="copy-btn" type="button" data-copy-target="multi-command">复制</button></div></div><pre><code id="multi-command">cat &gt;/data/ds/hostfile &lt;&lt;'EOF'
 gpu-a slots=8
 gpu-b slots=8
 EOF

@@ -571,9 +571,10 @@ button { touch-action: manipulation; }
         </div>
         <div class="notice" role="note">
           <strong>训练脚本边界</strong>
-          当前仓库没有完整的官方 <code>examples/</code> 预训练入口。页内命令使用新建的最小示例脚本
-          <code>pretrain_minimal_example.py</code>，只用于把仓内真实 DeepSpeed API 串成可执行链路。
-          它不是 DeepSpeed 官方示例，也不是 SFT 文档的改名版本。
+          当前核心仓库没有内置完整的官方 <code>examples/</code> 预训练目录。官方端到端入口来自
+          DeepSpeed 的 BERT Pre-training 教程和独立的 DeepSpeedExamples 仓库。页面把官方 BERT
+          示例作为主入口，同时保留 <code>pretrain_minimal_example.py</code> 作为严格跟踪当前
+          v0.20.3 核心源码的补充路径。
         </div>
         <div class="summary-strip">
           <div><strong id="stat-steps">45</strong><span>可展开调用节点</span></div>
@@ -581,6 +582,61 @@ button { touch-action: manipulation; }
           <div><strong id="stat-apis">12</strong><span>第三方 API / 后端边界</span></div>
           <div><strong>0.20.3 / 9ffa2e8</strong><span>仓库版本 / commit</span></div>
         </div>
+      </section>
+
+      <section class="band" id="official-pretrain">
+        <div class="section-head">
+          <div>
+            <h2>官方示例主入口 · BERT Pre-training</h2>
+            <p>
+              官方教程：
+              <a href="https://www.deepspeed.ai/tutorials/bert-pretraining/" target="_blank" rel="noopener">BERT Pre-training</a>；
+              示例代码固定到已验证的
+              <a href="https://github.com/deepspeedai/DeepSpeedExamples/tree/c78150475494ffa7659ef75b41a45d8649b9c899/training/bing_bert" target="_blank" rel="noopener">DeepSpeedExamples commit c7815047</a>。
+              DeepSpeed API 文档可从
+              <a href="https://deepspeed.readthedocs.io/en/latest/initialize.html" target="_blank" rel="noopener">Training Setup</a>
+              和
+              <a href="https://deepspeed.readthedocs.io/en/latest/training.html" target="_blank" rel="noopener">Training API</a>
+              查阅。
+            </p>
+          </div>
+        </div>
+        <div class="notice" role="note">
+          <strong>官方原样与补充层</strong>
+          下面的命令直接使用官方 <code>deepspeed_train.py</code>、BERT 配置和官方启动脚本参数。
+          数据目录 <code>/workspace/bert</code>、BERT checkpoint 和大规模训练资源仍需按官方
+          NVIDIA 数据集准备说明配置。
+          页面后半部分的最小脚本只用于逐步追踪 <code>DeepSpeedEngine</code> 与 ZeRO 核心源码。
+        </div>
+        <div class="command-card">
+          <div class="command-head">
+            <strong>官方单脚本启动 · 可配合 <code>/job/hostfile</code></strong>
+            <div class="command-actions"><button class="copy-btn" type="button" data-copy-target="official-pretrain-command">复制</button></div>
+          </div>
+          <pre><code id="official-pretrain-command">git clone https://github.com/deepspeedai/DeepSpeedExamples.git
+cd DeepSpeedExamples
+git checkout c78150475494ffa7659ef75b41a45d8649b9c899
+cd training/bing_bert
+
+NCCL_TREE_THRESHOLD=0 deepspeed ./deepspeed_train.py \
+  --cf ./bert_large_lamb_nvidia_data.json \
+  --max_seq_length 128 \
+  --output_dir ./bert_model_nvidia_data_outputs \
+  --deepspeed \
+  --deepspeed_transformer_kernel \
+  --print_steps 100 \
+  --lr_schedule EE \
+  --lr_offset 10e-4 \
+  --job_name lamb_nvidia_data_64k_seq128 \
+  --deepspeed_config ./deepspeed_bsz64k_lamb_config_seq128.json \
+  --data_path_prefix /workspace/bert \
+  --use_nvidia_dataset</code></pre>
+        </div>
+        <p class="file-meta">
+          多机时 DeepSpeed launcher 会自动读取 <code>/job/hostfile</code>；也可以通过
+          <code>--hostfile</code> 显式指定。官方 64k batch 配置对应 64 节点 × 16 GPU ×
+          micro-batch 64，数据与 checkpoint 必须按官方 BERT 示例准备。
+        </p>
       </section>
 
       <details class="mobile-stage-nav">
@@ -591,8 +647,9 @@ button { touch-action: manipulation; }
       <section class="band" id="commands">
         <div class="section-head">
           <div>
-            <h2>启动命令与内嵌示例</h2>
+            <h2>核心源码追踪补充命令</h2>
             <p>
+              官方 BERT 示例见上方主入口。这里的最小脚本用于严格跟踪当前 v0.20.3 核心源码。
               单机与多机命令使用同一份 DeepSpeed JSON 和同一个训练脚本。JSON 只给出
               <code>train_micro_batch_size_per_gpu</code> 与 <code>gradient_accumulation_steps</code>；
               全局 batch 由当前 process group 的 world size 自动推导。
@@ -851,7 +908,7 @@ button { touch-action: manipulation; }
           <div class="fact"><strong>本机 PyTorch</strong><p><code>torch 2.11.0+cu128</code>，编译 CUDA <code>12.8</code>，NCCL <code>2.28.9</code>，Python <code>3.12.3</code>。</p></div>
           <div class="fact"><strong>GPU 不可用</strong><p><code>torch&#46;cuda.is_available() == False</code>，device count 为 0；NCCL 可用标志为 True，但无法在本机建立真实通信域验证吞吐。</p></div>
           <div class="fact"><strong>Transformers 未安装</strong><p>本机 PyTorch 虚拟环境没有 Transformers、Tokenizers 或 DeepSpeed 安装包。页面示例不依赖 Transformers。</p></div>
-          <div class="fact"><strong>官方 pretrain 入口缺失</strong><p>仓库有模型、ZeRO、launcher、checkpoint 与测试组件，但当前树没有可直接运行的完整官方 pretrain examples 目录。</p></div>
+          <div class="fact"><strong>核心仓库未内置官方入口</strong><p>当前树有模型、ZeRO、launcher、checkpoint 与测试组件，但没有可直接运行的官方 pretrain examples 目录；官方完整入口位于 DeepSpeedExamples 的 <code>training/bing_bert</code>。</p></div>
           <div class="fact"><strong>资源解析已验证</strong><p>从 <code>runner.py</code> AST 抽取 hostfile/include/exclude/trim 函数执行：2 行 hostfile、显式 slot 过滤、排除 slot 和 top-N 截断均符合源码。</p></div>
           <div class="fact"><strong>Batch 推导已验证</strong><p>从 <code>DeepSpeedConfig</code> 抽取 batch 逻辑执行：micro=1、GAS=4 时，world=1 得 global=4，world=4 得 global=16。</p></div>
           <div class="fact"><strong>模型 shape 已验证</strong><p>纯 PyTorch CPU 实例化同构 TinyCausalLM：输入 [4,32] int64、logits [4,32,128] BF16、loss 0 维 BF16、embedding grad [128,64] BF16。</p></div>
